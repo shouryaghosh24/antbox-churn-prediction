@@ -1,0 +1,20 @@
+{
+  "test_cutoff": "2011-09-11",
+  "model": "gradient boosting",
+  "default_budget": 6435.0,
+  "calibration_enabled": true,
+  "complete_history_cutoffs": [
+    "2010-12-15",
+    "2011-03-15",
+    "2011-06-13",
+    "2011-09-11"
+  ],
+  "spend_model_metrics": {
+    "n_positive_spend_non_churners": 2182,
+    "mae": 736.3603611519004,
+    "rmse": 3930.378862160869,
+    "wape": 0.5906453079118601,
+    "r2": 0.3392741253092689
+  },
+  "recommendation": "Use policy C, Expected value (only if above zero): contact 429 customers for 6,435; the modelled net contribution is 4,528 per quarter (95% customer-bootstrap range 2,568 to 6,825) under the assumed 25% save rate and 30% gross margin. The break-even save rate is about 15%. The 10 highest-contribution customers supply 2,366 of the estimate. This is a scenario estimate, not causal campaign ROI: churn risk is not treatment uplift, and saved customers' counterfactual spend is unobserved. Run a randomised hold-out test before treating the estimate as realised profit."
+}
