@@ -51,3 +51,11 @@ Population Stability Index (PSI) compares each later complete-history snapshot w
 | 2010-12-15 | 2011-09-11 | churn_rate | absolute rate difference | -0.2048 | percentage points (decimal scale) |
 
 The churn_rate row is an absolute rate difference on a decimal scale, not PSI.
+
+## Scope and limitations
+
+This report evaluates temporal feature-distribution changes using Population Stability Index (PSI), comparing later complete-history snapshots with the initial reference snapshot.
+
+KS statistics are not currently included in this implementation. The reported PSI thresholds are heuristic monitoring flags, not statistical significance tests. High PSI values indicate distribution changes that warrant investigation, but do not independently establish model degradation or its cause.
+
+Churn-rate differences are reported separately from PSI and should not be interpreted as PSI values.
