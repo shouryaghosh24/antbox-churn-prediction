@@ -2,7 +2,7 @@
 
 ## Recommendation
 
-Use policy C, Expected value (only if above zero): contact 429 customers for 6,435; the modelled net contribution is 4,528 per quarter (95% customer-bootstrap range 2,568 to 6,825) under the assumed 25% save rate and 30% gross margin. The break-even save rate is about 15%. The 10 highest-contribution customers supply 2,366 of the estimate. This is a scenario estimate, not causal campaign ROI: churn risk is not treatment uplift, and saved customers' counterfactual spend is unobserved. Run a randomised hold-out test before treating the estimate as realised profit.
+Select **Policy C (Expected Value)** under the evaluated assumptions, targeting 429 customers within the £6,435 budget. The estimated net contribution is **£4,528.17**, with a customer-bootstrap 95% interval of £2,568–£6,825. The biggest risk is that the assumed 25% save rate is not established causal uplift, so the strategy should be validated through a randomised hold-out experiment before the estimate is treated as realised profit.
 
 ## Read this before trusting the numbers
 
