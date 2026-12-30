@@ -24,15 +24,15 @@ Rather than simply classifying customers as likely to churn, the system combines
 - Historical customer behaviour and transaction features.
 - Gradient Boosting-based churn probability estimation.
 - Probability calibration.
-- Conditional future-spend estimation.
 - Budget-constrained retention targeting.
 - Expected-value-based campaign prioritisation.
+- Experimental conditional future-spend modelling.
 
-The final application allows users to explore the retention strategy, adjust business assumptions and inspect individual customer recommendations.
+The final application allows users to explore retention strategies, adjust business assumptions and inspect individual customer recommendations.
 
 ### Business objective
 
-Identify customers who are worth targeting for retention while operating within a predefined campaign budget.
+Identify customers worth targeting for retention while operating within a predefined campaign budget.
 
 The system compares three targeting strategies and recommends customers based on estimated economic contribution rather than churn probability alone.
 
@@ -46,7 +46,7 @@ For each eligible customer at a prediction cutoff:
 - The next 90 days are used to determine the churn outcome.
 - Customers with no qualifying purchase during the future horizon are labelled as churners, subject to the project's customer eligibility and cleaning rules.
 
-The feature construction process uses a 365-day historical lookback.
+Feature construction uses a 365-day historical lookback.
 
 This creates a temporal prediction setup in which the model estimates future churn risk using information available at the prediction date.
 
@@ -61,7 +61,7 @@ This creates a temporal prediction setup in which the model estimates future chu
 | Distinct non-null Customer IDs | 5,942 |
 | Missing Customer IDs | 243,007 |
 
-The dataset contains two years of transaction-level retail information, including invoice details, product descriptions, quantities, prices, timestamps and customer identifiers.
+The dataset contains transaction-level retail information, including invoice details, product descriptions, quantities, prices, timestamps and customer identifiers.
 
 Rows without customer identifiers are handled by the cleaning pipeline and excluded from customer-level labelling.
 
@@ -75,13 +75,13 @@ The project follows a modular pipeline separating data preparation, feature engi
 UCI Online Retail II Dataset
             |
             v
-     Data Cleaning
+       Data Cleaning
             |
             v
    Temporal Data Preparation
             |
             v
-    Customer Feature Engineering
+  Customer Feature Engineering
             |
             v
        Model Training
@@ -93,9 +93,6 @@ UCI Online Retail II Dataset
   Out-of-Time Churn Prediction
             |
             v
- Conditional Future Spend Estimation
-            |
-            v
    Retention Policy Evaluation
             |
             v
@@ -103,7 +100,14 @@ UCI Online Retail II Dataset
             |
             v
       Streamlit Dashboard
+
+       Experimental Component
+                |
+                v
+  Conditional Future-Spend Model
 ```
+
+The conditional future-spend model is evaluated separately and is not used in the primary Policy C profit calculation.
 
 ### Main pipeline components
 
@@ -154,7 +158,15 @@ The model's probability estimates are calibrated using Platt scaling.
 
 Calibration is important because the downstream retention policy uses predicted probabilities in expected-value calculations. A model that ranks customers well but produces poorly calibrated probabilities can lead to unreliable business decisions.
 
-The final test comparison is reported as an evaluation diagnostic rather than being used to select the calibration strategy.
+Calibration selection uses an earlier walk-forward comparison. The final test comparison is reported as an evaluation diagnostic rather than being used to select the calibration strategy.
+
+### Model explanations
+
+The project reports held-out permutation importance using negative Brier score as the evaluation metric.
+
+These results are permutation importance, not SHAP values for the selected Gradient Boosting model.
+
+The implementation also contains exact additive SHAP attributions for Logistic Regression under an independent-feature background assumption. These explanation approaches are reported separately rather than treated as interchangeable.
 
 ## 7. Temporal Validation and Leakage Control
 
@@ -205,7 +217,7 @@ Predicting churn does not automatically identify which customers should receive 
 
 The project therefore evaluates retention strategies using business assumptions and customer-level expected contribution.
 
-The default assumptions are:
+### Default business assumptions
 
 | Parameter | Value |
 |---|---:|
@@ -214,17 +226,19 @@ The default assumptions are:
 | Gross margin | 30% |
 | Assumed save rate | 25% |
 
+### Targeting policies
+
 Three targeting policies are evaluated:
 
-- **Policy A:** Risk-based targeting.
-- **Policy B:** Value-oriented targeting.
-- **Policy C:** Expected-value targeting, contacting customers only when estimated contribution is positive.
+- **Policy A — Heuristic:** Ranks customers by days since their last purchase.
+- **Policy B — Churn-only:** Ranks customers by predicted probability of leaving, without considering customer value.
+- **Policy C — Expected value:** Ranks customers by estimated net contribution and targets only customers with positive expected value, subject to the available budget.
 
 Policy C is the selected strategy under the evaluated assumptions.
 
 ### Primary business result
 
-<badge color="success">Policy C — Selected strategy</badge>
+**Policy C — Selected strategy**
 
 | Metric | Result |
 |---|---:|
@@ -236,9 +250,21 @@ Policy C is the selected strategy under the evaluated assumptions.
 
 The top 10 customers contribute approximately £2,366 of the estimated total contribution.
 
+### Business recommendation
+
+Select **Policy C (Expected Value)** under the evaluated assumptions, targeting 429 customers within the £6,435 budget. The estimated net contribution is **£4,528.17**, with a customer-bootstrap 95% interval of £2,568–£6,825. The biggest risk is that the assumed 25% save rate is not established causal uplift, so the strategy should be validated through a randomised hold-out experiment before the estimate is treated as realised profit.
+
 These figures are retrospective scenario estimates, not realised campaign profit or causal campaign ROI.
 
 Predicted churn risk is not equivalent to treatment uplift. The actual counterfactual spending of customers who might have been saved is unobserved. The assumed save rate must be validated through a randomised hold-out experiment before treating the estimate as realised business value.
+
+### Experimental future-spend model
+
+An additional gradient-boosted spend model was evaluated using earlier non-churners with positive future spend. It estimates conditional future spending for customers with observed positive spend.
+
+This model is an experimental value-estimation component. It is not used in the primary Policy C profit calculation. Predictions for churners cannot establish their counterfactual spending if they had been retained, so they are not treated as observed retained-customer value.
+
+The primary retention policy uses each customer's last-90-day spend as the expected-spend input, following the assignment's specified approach.
 
 ## 10. Cancellation Sensitivity Analysis
 
@@ -260,7 +286,27 @@ Strict-mode late cancellations lowered `spend_365` for the following number of c
 
 This analysis quantifies the impact of the alternative cancellation rule. It is not evidence that the primary `as_of` pipeline leaks future information.
 
-## 11. Streamlit Application
+## 11. Drift and Distribution Monitoring
+
+The project includes temporal feature-distribution monitoring using Population Stability Index (PSI).
+
+The drift report compares feature distributions across temporal windows and highlights potential distribution changes.
+
+PSI thresholds are heuristic monitoring flags, not statistical significance tests.
+
+**Scope limitation:** KS statistics are not currently included in this implementation. Distribution changes identified by PSI do not independently establish model degradation or its cause.
+
+Churn-rate differences are reported separately from PSI and should not be interpreted as PSI values.
+
+## 12. Slice Analysis
+
+The project includes segment-level analysis to examine differences in model and business behaviour across customer groups.
+
+The analysis considers wholesale versus retail customers, single versus repeat customers, and UK versus international customers.
+
+Wholesale results are based on a small top-1% segment and should not be over-interpreted.
+
+## 13. Streamlit Application
 
 The project includes an interactive Streamlit dashboard for exploring the retention strategy.
 
@@ -275,9 +321,9 @@ Application capabilities include:
 - Individual customer value and recommendation inspection.
 - Visualisation of modelled retention contribution.
 
-The dashboard is designed to make the model's output interpretable from a business decision-making perspective.
+The dashboard uses precomputed artifacts, allowing the application to run without requiring the raw transaction dataset at runtime.
 
-## 12. Validation and Testing
+## 14. Validation and Testing
 
 The latest real-data pipeline execution completed successfully.
 
@@ -310,7 +356,7 @@ reports/
 
 The generated artifacts are included in the repository so that the Streamlit application can use them without requiring the raw transaction dataset at runtime.
 
-## 13. Methodological Limitations
+## 15. Methodological Limitations
 
 The project has several important limitations:
 
@@ -320,12 +366,13 @@ The project has several important limitations:
 4. Approximately 72% of observed churners spent zero in their last 90 days under the project's spend definition.
 5. The experimental spend model is conditional on positive-spend non-churners. Predictions for churners are not observed counterfactual outcomes and are excluded from the primary profit estimate.
 6. PSI thresholds are monitoring heuristics, not statistical significance tests.
-7. Bootstrap intervals capture customer-resampling uncertainty, not model-selection, temporal or business-assumption uncertainty.
-8. Wholesale results are based on a small top-1% segment and should not be over-interpreted.
-9. The final test period includes the Christmas run-up. There is no explicit season feature and only one earlier Q4, so transfer to other quarters remains unverified.
-10. The retention contribution is assumption-driven and must not be interpreted as causal campaign ROI.
+7. KS statistics are not currently included in the drift implementation.
+8. Bootstrap intervals capture customer-resampling uncertainty, not model-selection, temporal or business-assumption uncertainty.
+9. Wholesale results are based on a small top-1% segment and should not be over-interpreted.
+10. The final test period includes the Christmas run-up. There is no explicit season feature and only one earlier Q4, so transfer to other quarters remains unverified.
+11. The retention contribution is assumption-driven and must not be interpreted as causal campaign ROI.
 
-## 14. Project Structure
+## 16. Project Structure
 
 ```text
 antbox-churn-prediction/
@@ -370,7 +417,7 @@ antbox-churn-prediction/
 └── README.md
 ```
 
-## 15. Run Locally
+## 17. Run Locally
 
 ### Prerequisites
 
@@ -388,7 +435,7 @@ cd antbox-churn-prediction
 
 Windows:
 
-```bash
+```cmd
 python -m venv .venv
 .venv\Scripts\activate
 ```
@@ -436,13 +483,14 @@ Re-run the pipeline and automated tests after any code or data change.
 
 ---
 
-## 16. Future Improvements
+## 18. Future Improvements
 
 Potential next steps include:
 
 - Validate the retention strategy using a randomised controlled experiment.
 - Estimate treatment uplift instead of relying only on churn propensity.
 - Expand temporal validation across additional historical periods.
+- Add KS statistics to the existing PSI drift monitoring.
 - Improve calibration monitoring under distribution shift.
 - Evaluate additional models and more robust spend-estimation approaches.
 - Introduce seasonality-aware features.
@@ -454,8 +502,7 @@ Potential next steps include:
 
 **Shourya Ghosh**
 
-B.Tech — Computer Science and Engineering
-
+B.Tech — Computer Science and Engineering  
 KIIT University
 
 [GitHub](https://github.com/shouryaghosh24)
