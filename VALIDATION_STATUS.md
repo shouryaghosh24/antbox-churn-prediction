@@ -11,7 +11,7 @@
 - **Distinct non-null customer IDs:** 5,942
 - **Missing Customer IDs:** 243,007 rows, handled by the cleaning pipeline and excluded from customer-level labelling.
 
-The dataset was used for the local real-data validation run. The `data/raw/` directory is excluded from Git tracking. The project loader retains the official UCI download URL in `src/config.py`.
+The raw CSV was used for local validation but is excluded from Git tracking and is not included in the public GitHub repository. Generated artifacts are included so the deployed dashboard can run without the raw dataset.
 
 ## Verification performed
 
@@ -58,6 +58,7 @@ On the untouched out-of-time test window:
 | ROC-AUC                 |  0.767 |
 | Brier, uncalibrated     |  0.229 |
 | Brier, Platt calibrated |  0.215 |
+| ECE, Platt calibrated   |  0.141 |
 
 The primary pipeline uses point-in-time `as_of` cancellation handling.
 
